@@ -30,6 +30,9 @@ export const config = {
   // На сколько дней вперёд шаблон недели раскатывает окна
   templateHorizonDays: Number(process.env.TEMPLATE_HORIZON_DAYS || 28),
 
+  // Канал для публикации поста: @username или числовой ID вида -100...
+  channel: process.env.CHANNEL || '',
+
   // Опциональный прокси для api.telegram.org (если VPS блокирует)
   apiRoot: process.env.TELEGRAM_API_ROOT || 'https://api.telegram.org',
 };

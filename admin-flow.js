@@ -24,6 +24,8 @@ const adminMenu = () =>
     .row()
     .text('🚫 Закрыть день', 'a:close')
     .row()
+    .text('📢 Пост в канал', 'a:post')
+    .row()
     .text('← В обычное меню', 'menu');
 
 function dayPicker(prefix, days = 14) {
@@ -288,6 +290,96 @@ export function registerAdminFlow(bot) {
         .join('\n'),
       { parse_mode: 'HTML', reply_markup: new InlineKeyboard().text('← Назад', 'a:menu') },
     );
+  });
+
+
+  /* ---------- пост в канал с кнопкой ---------- */
+  const postText = () =>
+    [
+      '⚖️ <b>Консультация адвоката</b>',
+      '',
+      'Разберём вашу ситуацию и найдём решение.',
+      '',
+      '📍 Приём:',
+      '• онлайн — из любой точки',
+      '• в офисе: г. Брянск, бул. Гагарина 23, БЦ Галерея, 6 этаж, оф. 613',
+      '',
+      `💼 Стоимость — <b>${config.price}</b>`,
+      '',
+      'Выберите удобное время в боте — это займёт минуту.',
+    ].join('\n');
+
+  bot.callbackQuery('a:post', async (ctx) => {
+    await ctx.answerCallbackQuery();
+
+    if (!config.channel) {
+      return ctx.editMessageText(
+        'Канал не настроен.\n\nДобавьте переменную <code>CHANNEL</code> со значением вида <code>@username_канала</code> и перезапустите бота.',
+        { parse_mode: 'HTML', reply_markup: new InlineKeyboard().text('← Назад', 'a:menu') },
+      );
+    }
+
+    await ctx.editMessageText(
+      `${postText()}\n\n———\n<i>Так пост будет выглядеть в канале ${escapeHtml(config.channel)}. Под ним появится кнопка записи.</i>`,
+      {
+        parse_mode: 'HTML',
+        reply_markup: new InlineKeyboard()
+          .text('📢 Опубликовать', 'a:postsend')
+          .row()
+          .text('← Назад', 'a:menu'),
+      },
+    );
+  });
+
+  bot.callbackQuery('a:postsend', async (ctx) => {
+    await ctx.answerCallbackQuery({ text: 'Публикую…' });
+
+    try {
+      const sent = await ctx.api.sendMessage(config.channel, postText(), {
+        parse_mode: 'HTML',
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: '📅 Записаться на консультацию',
+                url: `https://t.me/${ctx.me.username}?start=1`,
+              },
+            ],
+          ],
+        },
+      });
+
+      await ctx.editMessageText(
+        `✅ Пост опубликован.\n\n<i>Осталось закрепить его в канале: долгое нажатие на пост → «Закрепить».</i>`,
+        {
+          parse_mode: 'HTML',
+          reply_markup: new InlineKeyboard()
+            .text('📌 Закрепить автоматически', `a:postpin:${sent.message_id}`)
+            .row()
+            .text('← В панель', 'a:menu'),
+        },
+      );
+    } catch (err) {
+      await ctx.editMessageText(
+        `Не получилось опубликовать.\n\n<code>${escapeHtml(err.description || err.message)}</code>\n\n<i>Проверьте, что бот — администратор канала с правом публикации, и что CHANNEL указан верно.</i>`,
+        { parse_mode: 'HTML', reply_markup: new InlineKeyboard().text('← Назад', 'a:menu') },
+      );
+    }
+  });
+
+  bot.callbackQuery(/^a:postpin:(\d+)$/, async (ctx) => {
+    try {
+      await ctx.api.pinChatMessage(config.channel, Number(ctx.match[1]));
+      await ctx.answerCallbackQuery({ text: 'Закреплено' });
+      await ctx.editMessageText('✅ Пост опубликован и закреплён.', {
+        reply_markup: new InlineKeyboard().text('← В панель', 'a:menu'),
+      });
+    } catch (err) {
+      await ctx.answerCallbackQuery({
+        text: 'Нет права закреплять — закрепите вручную',
+        show_alert: true,
+      });
+    }
   });
 
   /* ---------- ввод времени текстом ---------- */
